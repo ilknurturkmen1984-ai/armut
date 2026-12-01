@@ -24,3 +24,10 @@ console.cloud.google.com → **Google Auth Platform → Clients** → "Armut" is
 - Oturum yokken de giriş yapabilirsin; bu cihazda kalır, sonraki **Eşitle**'de Drive'a gider.
 - Telefonda ve bilgisayarda girilenler birleştirilir, birbirini silmez.
 - Her gün ilk eşitlemede `armut_yedek_GÜN.json` yedeği alınır. Ayarlar'da elle yedek ve bilgisayara indirme var.
+
+## 5. Eşinle paylaş (sadece görüntüleme)
+1. **⚙️ Ayarlar → EŞİMLE PAYLAŞ → 👨‍👩‍👧 Eşime görüntüleme bağlantısı**.
+2. API anahtarını yapıştır (YKS-LGS'de kullandığınla aynı; Google Cloud → TezLab → Credentials → API Keys → YKS-LGS Takip → **Show key**) → **Bağlantıyı oluştur** → **Kopyala** → WhatsApp'tan gönder.
+3. Eşin açar ve **Ana ekrana ekle** der. Her şeyi görür, hiçbir şeyi değiştiremez; her açılışta senin son eşitlediğin veriyi alır.
+- Bağlantıyı kendi cihazında açma; açarsan o cihaz görüntüleme moduna geçer. Geri dönmek için adresin sonuna `?sahip` yazıp aç.
+- Kapatmak için aynı yerde **Paylaşımı kapat**.

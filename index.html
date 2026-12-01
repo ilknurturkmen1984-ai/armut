@@ -105,6 +105,8 @@ details.ac[open] summary::after{transform:rotate(90deg)}
 .bar{height:7px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--pear)}
 .empty{text-align:center;color:var(--muted);padding:22px 8px}
 .out{color:var(--red)}.in{color:var(--grn)}
+.izle .alt,.izle header .ib,.izle .okb,.izle [id^="od_"],.izle input[type=checkbox]{display:none!important}
+.izle .rozet-izle{display:inline-block}
 </style>
 </head>
 <body>
@@ -294,7 +296,7 @@ function birlestir(d){
   SIL = sil;
 }
 function yerel(){ lsS(LSK, JSON.stringify({S, IS, SIL, H})); }
-function kaydetPlanla(){ damgala(); yerel(); if (gValid()){ syncDurum('wait'); clearTimeout(kayitZaman); kayitZaman = setTimeout(esitle, 2500); } else syncDurum('local'); }
+function kaydetPlanla(){ if (IZLE){ izleGeriAl(); toast('👀 Sadece görüntüleme: değişiklik yapılamaz'); return; } damgala(); yerel(); if (gValid()){ syncDurum('wait'); clearTimeout(kayitZaman); kayitZaman = setTimeout(esitle, 2500); } else syncDurum('local'); }
 async function esitle(elle){
   if (!gValid()){ if (elle) gGiris(); else syncDurum('local'); return; }
   if (esitleniyor){ tekrarEsitle = true; return; }
@@ -309,7 +311,7 @@ async function esitle(elle){
     if (uzak && uzak.S){ if (bos){ S = uzak.S; IS = uzak.IS || []; SIL = uzak.SIL || {}; } else birlestir(uzak); }
     if (S.hesaplar.length){
       await gunlukYedek(kl, f);
-      await gYaz(kl, DFILE, JSON.stringify({S, IS, SIL, kayit: new Date().toISOString()}), f ? f.id : null);
+      const yz = await gYaz(kl, DFILE, JSON.stringify({S, IS, SIL, kayit: new Date().toISOString()}), f ? f.id : null); if (yz && yz.id) lsS('armut_gfile', yz.id);
     }
     tabanAl(); veriYok = !S.hesaplar.length; yuklendi = true; yerel(); lsS('armut_gsync', new Date().toISOString());
     syncDurum('ok'); if (!$('#sheet')) render();
@@ -343,9 +345,17 @@ function aylarKaydet(keys){ kaydetPlanla(); render(); }
 function islemEkle(x){ x.id = x.id || uid(); x.olus = x.olus || now(); IS.push(x); aylarKaydet([x.t.slice(0,7)]); }
 function islemSil(id){ const x = IS.find(i => i.id === id); if (!x) return; IS = IS.filter(i => i.id !== id); aylarKaydet([x.t.slice(0,7)]); }
 function syncDurum(s){ durum = s; const l = $('#syncLbl'), d = $('#syncDot'); if (!l) return;
+  if (IZLE){ l.textContent = {ok: '👀 Güncel', wait: 'Alınıyor…', err: '👀 Eski veri'}[s] || '👀'; d.className = 'dot ' + ({ok: 'ok', wait: 'wait', err: 'err'}[s] || ''); return; }
   l.textContent = {ok: 'Drive\'da', wait: 'Eşitleniyor…', err: 'Bağlantı yok', load: 'Google…', local: 'Eşitle'}[s] || s;
   d.className = 'dot ' + ({ok: 'ok', wait: 'wait', load: 'wait', err: 'err', local: 'err'}[s] || ''); }
 function baslat(){
+  if (IZLE){
+    try { const c = JSON.parse(lsG('armut-izle-veri')); if (c && c.S){ S = c.S; IS = c.IS || []; izleSon = JSON.stringify(c); yuklendi = true; } } catch(e){}
+    izleKilitle(); render(); izleYukle();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') izleYukle(); });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    return;
+  }
   try { const c = JSON.parse(lsG(LSK)); if (c && c.S){ S = c.S; IS = c.IS || []; SIL = c.SIL || {}; H = c.H || null; } } catch(e){}
   if (!H) tabanAl();
   yuklendi = true; veriYok = !S.hesaplar.length;
@@ -367,6 +377,70 @@ function ilkEkran(){
     <p class="small muted" style="margin-top:14px">İlk cihazda: önce dosyayı yükle, sonra Drive'a bağlan. İkinci cihazda: sadece Drive'a bağlan.</p></div>`;
 }
 
+/* ---------- görüntüleme modu (eş için: sadece görür, değiştiremez) ---------- */
+let IZLE = null, izleSon = null;
+(function(){
+  const q = new URLSearchParams(location.search), id = q.get('izle'), k = q.get('k');
+  if (q.get('sahip') !== null){ try { localStorage.removeItem('armut_izle'); } catch(_) {} }
+  if (id && k){ IZLE = {id, k}; lsS('armut_izle', JSON.stringify(IZLE)); }
+  else { try { IZLE = JSON.parse(lsG('armut_izle') || 'null'); } catch(_) { IZLE = null; } }
+  if (IZLE){
+    document.documentElement.classList.add('izle');
+    try { const base = location.origin + location.pathname, man = {name: 'Armut', short_name: 'Armut', start_url: base + '?izle=' + encodeURIComponent(IZLE.id) + '&k=' + encodeURIComponent(IZLE.k), scope: base, display: 'standalone', background_color: '#FBF8EF', theme_color: '#7FA62A',
+        icons: [{src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png'}, {src: base + 'icons/icon-512.png', sizes: '512x512', type: 'image/png'}]};
+      const l = document.querySelector('link[rel=manifest]'); if (l) l.href = URL.createObjectURL(new Blob([JSON.stringify(man)], {type: 'application/manifest+json'})); } catch(_) {}
+  }
+})();
+async function izleYukle(elle){
+  syncDurum('wait');
+  try {
+    const r = await fetch(DAPI + '/' + encodeURIComponent(IZLE.id) + '?alt=media&key=' + encodeURIComponent(IZLE.k), {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status === 404 || r.status === 403 ? 'Paylaşım kapatılmış ya da bağlantı geçersiz' : 'Hata ' + r.status);
+    const d = await r.json(); if (!d.S) throw new Error('Veri okunamadı');
+    izleSon = JSON.stringify({S: d.S, IS: d.IS || []}); S = d.S; IS = d.IS || [];
+    lsS('armut-izle-veri', izleSon); if (d.kayit) lsS('armut_izle_t', d.kayit);
+    yuklendi = true; veriYok = false; syncDurum('ok'); if (!$('#sheet')) render(); if (elle) toast('Güncel veriler alındı ✓');
+  } catch(e){ syncDurum('err'); toast('Güncellenemedi: ' + e.message + ' (son alınan veriler gösteriliyor)', 5000); }
+}
+function izleGeriAl(){ if (izleSon){ const d = JSON.parse(izleSon); S = d.S; IS = d.IS; } }
+const IZLE_YASAK = ['harcamaSihirbazi','girisTransfer','odeFormu','islemDuzenle','hesapFormu','kurulum','planFormu','tahsilatFormu','alacakFormu','ayarlar','hizliOde'];
+function izleKilitle(){
+  for (const ad of IZLE_YASAK){ if (typeof window[ad] === 'function') window[ad] = () => toast('👀 Sadece görüntüleme: değişiklik yapılamaz'); }
+}
+/* ---------- eşle paylaşım (sahibi için) ---------- */
+function paylasFormu(){
+  const fid = lsG('armut_gfile'), link = lsG('armut_plink');
+  sheet(`<h2>👨‍👩‍👧 Eşime görüntüleme bağlantısı</h2>
+    <p class="small" style="margin-top:0">Bu bağlantıyı açan her şeyi <b>görür</b>, hiçbir şeyi değiştiremez. Giriş gerekmez; her açılışta senin son eşitlediğin veriyi alır.</p>
+    ${fid ? '' : '<p class="small" style="color:var(--red)">Önce bir kez 🔄 Eşitle yap.</p>'}
+    <label class="f">Google API anahtarı (YKS-LGS'de kullandığınla aynı, AIza… ile başlar)</label>
+    <input class="i" id="pkey" value="${esc(lsG('armut_apikey') || '')}" placeholder="AIza…">
+    <div id="pbox">${link ? `<label class="f">Bağlantı</label><input class="i" readonly value="${esc(link)}" onclick="this.select()">` : ''}</div>
+    <div class="btns">${link ? '<button class="btn red" onclick="paylasKapat()">Paylaşımı kapat</button>' : ''}<button class="btn" onclick="paylasYap()" ${fid ? '' : 'disabled'}>${link ? 'Yenile' : 'Bağlantıyı oluştur'}</button>${link ? '<button class="btn ghost" onclick="paylasKopyala()">Kopyala</button>' : ''}</div>
+    <p class="small muted">Eşin bağlantıyı açınca Paylaş / ⋮ → <b>Ana ekrana ekle</b> desin. Bağlantıyı bilen herkes görebilir; sadece eşinle paylaş.</p>`);
+}
+async function paylasYap(){
+  const k = ($('#pkey').value || '').trim(), fid = lsG('armut_gfile');
+  if (!/^AIza[\w-]{20,}$/.test(k)) return toast('Geçerli bir API anahtarı yapıştır (AIza ile başlar)');
+  if (!gValid()) return esitle(true);
+  lsS('armut_apikey', k);
+  try {
+    await gReq(DAPI + '/' + fid + '/permissions?fields=id', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({role: 'reader', type: 'anyone', allowFileDiscovery: false})});
+    const link = GREDIR + '?izle=' + encodeURIComponent(fid) + '&k=' + encodeURIComponent(k); lsS('armut_plink', link);
+    const t = await fetch(DAPI + '/' + fid + '?alt=media&key=' + encodeURIComponent(k), {cache: 'no-store'});
+    paylasFormu();
+    toast(t.ok ? 'Bağlantı hazır ve çalışıyor ✓' : 'Bağlantı oluştu ama okunamadı: API anahtarının kısıtlamalarını kontrol et', 5000);
+  } catch(e){ toast('Paylaşılamadı: ' + e.message, 5000); }
+}
+function paylasKopyala(){ const l = lsG('armut_plink'); if (navigator.clipboard) navigator.clipboard.writeText(l).then(() => toast('Kopyalandı ✓')); else toast(l, 8000); }
+async function paylasKapat(){
+  const fid = lsG('armut_gfile'); if (!gValid()) return esitle(true);
+  try { const r = await (await gReq(DAPI + '/' + fid + '/permissions?fields=permissions(id,type)')).json();
+    for (const p of (r.permissions || []).filter(p => p.type === 'anyone')) await gReq(DAPI + '/' + fid + '/permissions/' + p.id, {method: 'DELETE'});
+    try { localStorage.removeItem('armut_plink'); } catch(_) {} paylasFormu(); toast('Paylaşım kapatıldı. Eski bağlantı artık çalışmaz.', 4000);
+  } catch(e){ toast('Kapatılamadı: ' + e.message, 5000); }
+}
+
 /* ---------- ana ekran ---------- */
 let secili = keyP(buAy());
 function render(){
@@ -375,8 +449,8 @@ function render(){
   $('#root').innerHTML = `<div class="app">
     <header><img class="logo" src="${LOGO}" alt=""><h1>Armut</h1><div class="sp"></div>
       <button class="ib" onclick="ayarlar()" title="Ayarlar">⚙️</button>
-      <button class="sync" onclick="esitle(true)" style="cursor:pointer"><span class="dot" id="syncDot"></span><span id="syncLbl"></span></button></header>
-    ${!S.hesaplar.length ? ilkEkran() : anaEkran()}
+      <button class="sync" onclick="IZLE ? izleYukle(true) : esitle(true)" style="cursor:pointer"><span class="dot" id="syncDot"></span><span id="syncLbl"></span></button></header>
+    ${!S.hesaplar.length ? (IZLE ? '<div class="card" style="padding:22px;text-align:center">👀 Veriler alınıyor…</div>' : ilkEkran()) : anaEkran()}
   </div>
   ${yuklendi && S.hesaplar.length ? `<div class="alt"><div class="in"><button class="yan" onclick="girisTransfer()">⇄ Para girişi</button><button class="ana" onclick="harcamaSihirbazi()">＋ Harcama ekle</button></div></div>` : ''}`;
   syncDurum(durum);
@@ -818,6 +892,8 @@ function ayarlar(){
     <div class="btns" style="margin-top:8px"><button class="btn ghost" onclick="hesapFormu()">+ Hesap / kart ekle</button><button class="btn ghost" onclick="kurulum()">Hepsini güncelle</button></div>
     <div class="grup"><span>P&amp;L DÖNEMİ</span></div>
     <select class="i" onchange="S.ayar.donemGun=+this.value;secili=keyP(buAy());anaKaydet();ayarlar()">${Array.from({length:28},(_,i) => `<option value="${i+1}" ${dGun()===i+1?'selected':''}>${i===0 ? 'Takvim ayı (1’inden 1’ine)' : 'Her ayın ' + (i+1) + '’ünden ' + (i+1) + '’üne'}</option>`).join('')}</select>
+    <div class="grup"><span>EŞİMLE PAYLAŞ</span></div>
+    <button class="btn ghost" onclick="paylasFormu()">👨‍👩‍👧 Eşime görüntüleme bağlantısı</button>
     <div class="grup"><span>YEDEK</span></div>
     <div class="btns"><button class="btn ghost" onclick="esitle(true)">🔄 Şimdi eşitle</button><button class="btn ghost" onclick="yedekIndir()">💾 Drive'a yedek al</button></div>
     <div class="btns" style="margin-top:8px"><button class="btn ghost" onclick="dosyaIndir()">⬇️ Bilgisayara indir</button><button class="btn ghost" onclick="onayla('Bu cihazdaki veriler seçeceğin dosyayla değiştirilsin mi?','Değiştir').then(ok => ok && dosyadanYukle())">📂 Dosyadan yükle</button></div>
@@ -872,7 +948,7 @@ function dosyaIndir(){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({S, IS, SIL})], {type: 'application/json'}));
   a.download = 'Armut-veri-' + new Date().toISOString().slice(0,10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
 }
-for (const ad of ['detay','kkDetay','krediDetay','alacakDetay','tahsilatFormu','alacakFormu','hesapFormu','kurulum','harcamaSihirbazi','girisTransfer','odeFormu','hareketler','islemDuzenle','ayarlar','planFormu']){
+for (const ad of ['paylasFormu','detay','kkDetay','krediDetay','alacakDetay','tahsilatFormu','alacakFormu','hesapFormu','kurulum','harcamaSihirbazi','girisTransfer','odeFormu','hareketler','islemDuzenle','ayarlar','planFormu']){
   const asil = window[ad];
   window[ad] = function(...args){ if (!geriMod){ const son = yigin[yigin.length - 1]; if (!(son && son[0] === ad && JSON.stringify(son[1]) === JSON.stringify(args))) yigin.push([ad, args]); } return asil.apply(this, args); };
 }
