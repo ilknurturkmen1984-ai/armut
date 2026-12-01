@@ -1,5 +1,5 @@
 // Armut service worker — uygulama dosyalarını önbelleğe alır (çevrimdışı açılır)
-const CACHE = 'armut-v6';
+const CACHE = 'armut-v7';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
