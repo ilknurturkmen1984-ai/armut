@@ -10,9 +10,9 @@ Adres: https://ilknurturkmen1984-ai.github.io/armut/
 ⚠️ **Armut-veri.json dosyasını GitHub'a YÜKLEME.** Depo herkese açık; banka verilerin orada görünür.
 
 ## 2. Google ayarı (bir kez)
-console.cloud.google.com → **Google Auth Platform → Clients** → YKS-LGS Takip'te kullandığın istemci:
+console.cloud.google.com → **Google Auth Platform → Clients** → "Armut" istemcisi (ayrı):
 - Authorized JavaScript origins: `https://ilknurturkmen1984-ai.github.io` (zaten var)
-- Authorized redirect URIs → **+ Add URI**: `https://ilknurturkmen1984-ai.github.io/armut/`
+- Authorized redirect URIs: `https://ilknurturkmen1984-ai.github.io/armut/`
 - **Save**. Ayarın oturması 5 dakika sürebilir.
 
 ## 3. İlk açılış
