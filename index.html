@@ -442,7 +442,7 @@ async function paylasKapat(){
 }
 
 /* ---------- ana ekran ---------- */
-let secili = keyP(buAy());
+let secili = null; // veriler (P&L günü) yüklenince bugünün dönemine ayarlanır
 function render(){
   const ae = document.activeElement;
   if (ae && ae.tagName === 'INPUT' && $('#root').contains(ae)) { ae.addEventListener('blur', () => setTimeout(render, 120), {once:true}); return; }
@@ -456,6 +456,7 @@ function render(){
   syncDurum(durum);
 }
 function anaEkran(){
+  if (!secili) secili = keyP(buAy());
   const m = mali(), key = ayKey(secili);
   const ayIs = IS.filter(x => donemKey(x.t) === key);
   const gider = ayIs.filter(x => x.tur === 'gider'), gunluk = gider.filter(x => !x.plan).reduce((a,x) => a + +x.tutar, 0), planli = gider.filter(x => x.plan).reduce((a,x) => a + +x.tutar, 0);
