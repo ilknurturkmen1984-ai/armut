@@ -565,7 +565,7 @@ function detay(tip){
   if (tip === 'borc') return sheet(`<h2>🧾 Toplam borç · ${TL(m.borc)}</h2>
     ${S.hesaplar.filter(h => h.tip === 'kk').map(h => { const d = kkDokum(h); return satir('💳 ' + esc(h.ad), 'genel kullanım ' + TL(d.genel) + ' · taksitli ' + TL(d.taksit), TL(d.yuk), `kkDetay('${h.id}')`); }).join('')}
     ${S.hesaplar.filter(h => h.tip === 'avans').map(h => satir('🏧 ' + esc(h.ad), '', TL(borc(h)), "detay('avans')")).join('')}
-    ${m.pb.map(({p,k}) => satir(PT[p.tip][1] + ' ' + esc(p.ad), k.n + ' taksit kaldı · ayda ' + TL(p.tutar) + ' · son ' + ayAd(p.bit) + (p.erken ? '<br><b style="color:var(--grn)">Erken kapama (anapara): ' + TL(p.erken) + '</b>' + (p.erkenT ? ' · ' + fmtDate(p.erkenT) + ' itibarıyla' : '') + ' · faiz farkı ' + TL(k.t - p.erken) : ''), TL(k.t), p.anapara ? `krediDetay('${p.id}')` : `planFormu('${p.id}')`)).join('')}
+    ${m.pb.map(({p,k}) => satir(PT[p.tip][1] + ' ' + esc(p.ad), k.n + ' taksit sonraki ekstrelerde · ayda ' + TL(p.tutar) + ' · son ' + ayAd(p.bit) + (p.erken ? '<br><b style="color:var(--grn)">Erken kapama (anapara): ' + TL(p.erken) + '</b>' + (p.erkenT ? ' · ' + fmtDate(p.erkenT) + ' itibarıyla' : '') + ' · faiz farkı ' + TL(k.t - p.erken) : ''), TL(k.t), p.anapara ? `krediDetay('${p.id}')` : `planFormu('${p.id}')`)).join('')}
     <p class="small muted">Kredi ve kurs taksitleri her ay ✓ işaretledikçe azalır.</p>`);
 }
 function krediTablo(p){
@@ -620,7 +620,7 @@ function kkKategori(h){
   const taksitliKat = {};
   d.T.forEach(({p, n, t}) => { const top = ayFark(p.bas, p.bit) + 1; taksitliKat[p.id] = {p, n, t, top}; });
   tx.forEach(x => ekle(x.kat || 'diger', x.acik || kat(x.kat).ad, fmtDate(x.t), +x.tutar));
-  Object.values(taksitliKat).forEach(({p, n, t, top}) => ekle(p.kat || 'diger', '🛍️ ' + p.ad + ' · kalan ' + n + ' taksit', top + ' × ' + TL(p.tutar) + ' = tam tutar ' + TL(r2(top * p.tutar)) + ' · ilk taksit bu listede ayrıca var', t));
+  Object.values(taksitliKat).forEach(({p, n, t, top}) => ekle(p.kat || 'diger', '🛍️ ' + p.ad + ' · ' + n + ' taksit sonraki ekstrelerde', 'Tam tutar ' + top + ' × ' + TL(p.tutar) + ' = ' + TL(r2(top * p.tutar)) + ' · ' + (top - n) + '. taksit bu ekstrede, bu listede ayrı satırda', t));
   const D = Object.entries(G).sort((a,b) => b[1].t - a[1].t), top = D.reduce((a,[,v]) => a + v.t, 0);
   return {D, top, yuk: d.yuk, fark: r2(d.yuk - top), son};
 }
@@ -629,7 +629,7 @@ function kkDetay(id){
   sheet(`<h2>💳 ${esc(h.ad)}</h2>
     <div class="card" style="box-shadow:none;border:1px solid var(--line);margin:8px 0">
       <div class="kv"><span>🧾 Genel kullanım (tek çekim)</span><b class="out">${TL(d.genel)}</b></div>
-      <div class="kv"><span>🛍️ Taksitli alışverişler (kalan)</span><b class="out">${TL(d.taksit)}</b></div>
+      <div class="kv"><span>🛍️ Sonraki ekstrelere kalan taksitler</span><b class="out">${TL(d.taksit)}</b></div>
       <div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span class="muted">Limitten düşen toplam</span><b>${TL(d.yuk)}</b></div>
     </div>
     ${(() => { const K = kkKategori(h); if (!K.D.length) return ''; return `<div class="grup"><span>KATEGORİYE GÖRE ${K.son ? '(son ödemeden sonra)' : '(ödenmemiş)'}</span></div>
@@ -637,13 +637,13 @@ function kkDetay(id){
       <div class="kv" style="border-top:2px solid var(--line);margin-top:10px;padding-top:10px"><b>Toplam</b><b>${TL(K.top)}</b></div>
       <div class="kv"><span>Bankanın limitten düştüğü tutar</span><b>${TL(K.yuk)}</b></div>
       ${Math.abs(K.fark) >= 1 ? `<div class="kv"><span>Açıklanamayan fark</span><b class="${K.fark > 0 ? 'out' : 'in'}">${TL(K.fark)}</b></div><p class="small muted" style="margin-top:0">Fark: Armut'a girilmemiş bir kart harcaması ya da banka ücreti/faizi olabilir.</p>` : ''}`; })()}
-    <div class="grup"><span>TAKSİTLİ ALIŞVERİŞLER</span><span>${TL(d.taksit)}</span></div>
-    ${d.T.map(({p,n,t}) => satir('🛍️ ' + esc(p.ad), n + ' taksit kaldı · ayda ' + TL(p.tutar) + ' · son ' + ayAd(p.bit), TL(t), `planFormu('${p.id}')`)).join('') || '<div class="small muted">Kalan taksit yok.</div>'}
+    <div class="grup"><span>SONRAKİ EKSTRELERE KALAN TAKSİTLER</span><span>${TL(d.taksit)}</span></div>
+    ${d.T.map(({p,n,t}) => satir('🛍️ ' + esc(p.ad), n + ' taksit sonraki ekstrelerde · ayda ' + TL(p.tutar) + ' · son ' + ayAd(p.bit), TL(t), `planFormu('${p.id}')`)).join('') || '<div class="small muted">Kalan taksit yok.</div>'}
     <div class="grup"><span>BANKADAKİ RAKAMLAR</span></div>
     ${h.ekstreBorc ? `<div class="kv"><span class="muted">Son ekstreden kalan</span><b>${TL(ekstreKalan(h))}</b></div>` : ''}
     
     <div class="kv"><span class="muted">Kullanılabilir limit</span><b class="in">${TL(kullanilabilir(h))}</b></div>
-    <p class="small muted">Taksitler bu dönemden sonraki aylara ait kalan taksitlerdir (Düzenli ödemeler → kart taksitleri). Genel kullanım = limitten düşen toplam − kalan taksitler.</p>
+    <p class="small muted">Taksitler, henüz ekstreye girmemiş (sonraki aylara düşecek) taksitlerdir; ödenmiş taksit anlamına gelmez (Düzenli ödemeler → kart taksitleri). Genel kullanım = limitten düşen toplam − sonraki ekstrelere kalan taksitler.</p>
     <div class="btns"><button class="btn ghost" onclick="hesapFormu('${h.id}')">Bankadaki rakamla güncelle</button></div>`);
 }
 function alacakDetay(id){
